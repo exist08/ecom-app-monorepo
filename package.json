@@ -1,0 +1,18 @@
+{
+  "name": "ecom-app",
+  "private": true,
+  "version": "1.0.0",
+  "packageManager": "pnpm@8.15.0",
+  "scripts": {
+    "mobile": "pnpm --filter mobile start",
+    "mobile:android": "pnpm --filter mobile android",
+    "mobile:ios": "pnpm --filter mobile ios",
+    "web": "pnpm --filter web dev",
+    "web:build": "pnpm --filter web build"
+  },
+  "pnpm": {
+    "overrides": {
+      "@types/react": "^19.2.0"
+    }
+  }
+}
