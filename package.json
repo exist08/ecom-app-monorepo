@@ -9,10 +9,5 @@
     "mobile:ios": "pnpm --filter mobile ios",
     "web": "pnpm --filter web dev",
     "web:build": "pnpm --filter web build"
-  },
-  "pnpm": {
-    "overrides": {
-      "@types/react": "^19.2.0"
-    }
   }
 }
