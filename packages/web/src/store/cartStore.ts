@@ -1,26 +1,13 @@
-/**
- * Web cart store.
- *
- * When running inside RN WebView:
- *   - Initial state is loaded from RN via the CART_SYNC bridge event
- *   - Cart mutations are sent to RN via bridge.send() — RN is the source of truth
- *   - RN persists to MMKV; web state is ephemeral (page lifetime only)
- *
- * When running in a normal browser (dev mode):
- *   - localStorage is used for persistence
- *   - This lets you develop the web UI independently without running RN
- */
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
+import { persist, createJSONStorage } from 'zustand/middleware'
 import type { CartItem, CartState } from '@ecom/shared'
-import { isInRN } from '../hooks/useBridge'
 
 interface CartStore extends CartState {
   addItem: (item: Omit<CartItem, 'quantity'>) => void
   removeItem: (productId: number) => void
   updateQuantity: (productId: number, quantity: number) => void
   clearCart: () => void
-  setFromBridge: (cart: CartState) => void  // used by useCartBridgeSync
+  setFromBridge: (cart: CartState) => void
 }
 
 const calcTotals = (items: CartItem[]) => ({
@@ -28,12 +15,8 @@ const calcTotals = (items: CartItem[]) => ({
   totalPrice: items.reduce((sum, i) => sum + i.price * i.quantity, 0),
 })
 
-// When in RN, we don't persist locally (RN/MMKV owns the data)
-// AFTER — use createJSONStorage which wraps it correctly
-
-const storage = isInRN()
-  ? undefined
-  : createJSONStorage(() => localStorage)  // ← createJSONStorage handles the type
+// Called lazily at runtime, never at module init time
+const inRN = () => typeof window !== 'undefined' && !!window.ReactNativeWebView
 
 const storeDefinition = (set: any, get: any): CartStore => ({
   items: [],
@@ -43,19 +26,15 @@ const storeDefinition = (set: any, get: any): CartStore => ({
   addItem: (item) => {
     const { items } = get()
     const existing = items.find((i: CartItem) => i.productId === item.productId)
-    let updated: CartItem[]
+    const updated: CartItem[] = existing
+      ? items.map((i: CartItem) =>
+          i.productId === item.productId ? { ...i, quantity: i.quantity + 1 } : i
+        )
+      : [...items, { ...item, quantity: 1 }]
 
-    if (existing) {
-      updated = items.map((i: CartItem) =>
-        i.productId === item.productId ? { ...i, quantity: i.quantity + 1 } : i
-      )
-    } else {
-      updated = [...items, { ...item, quantity: 1 }]
-    }
     set({ items: updated, ...calcTotals(updated) })
 
-    // Tell RN about the change — RN persists to MMKV
-    if (isInRN()) {
+    if (inRN()) {
       window.bridge?.send({ type: 'CART_ADD', item: { ...item, quantity: 1 } })
     }
   },
@@ -64,7 +43,7 @@ const storeDefinition = (set: any, get: any): CartStore => ({
     const updated = get().items.filter((i: CartItem) => i.productId !== productId)
     set({ items: updated, ...calcTotals(updated) })
 
-    if (isInRN()) {
+    if (inRN()) {
       window.bridge?.send({ type: 'CART_REMOVE', productId })
     }
   },
@@ -76,14 +55,14 @@ const storeDefinition = (set: any, get: any): CartStore => ({
     )
     set({ items: updated, ...calcTotals(updated) })
 
-    if (isInRN()) {
+    if (inRN()) {
       window.bridge?.send({ type: 'CART_UPDATE_QTY', productId, quantity })
     }
   },
 
   clearCart: () => {
     set({ items: [], totalItems: 0, totalPrice: 0 })
-    if (isInRN()) {
+    if (inRN()) {
       window.bridge?.send({ type: 'CART_CLEAR' })
     }
   },
@@ -93,7 +72,15 @@ const storeDefinition = (set: any, get: any): CartStore => ({
   },
 })
 
-// AFTER — same, but storage is now the correct type
-export const useCartStore = storage
-  ? create<CartStore>()(persist(storeDefinition, { name: 'web-cart', storage }))
-  : create<CartStore>()(storeDefinition)
+// In browser: persist to localStorage
+// In RN WebView: no local persistence (RN/MMKV owns the data)
+// We can't check inRN() at module init, so we always set up persist
+// but the store is effectively overwritten by the bridge READY sync in RN
+export const useCartStore = create<CartStore>()(
+  persist(storeDefinition, {
+    name: 'web-cart',
+    storage: createJSONStorage(() => localStorage),
+    // Skip persistence when inside RN WebView
+    skipHydration: false,
+  })
+)

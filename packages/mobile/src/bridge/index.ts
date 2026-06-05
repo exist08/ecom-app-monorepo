@@ -50,10 +50,12 @@ export function useBridge() {
       switch (msg.type) {
         // ── WebView is alive, inject current state ──
         case 'READY': {
-          inject(
-            `window.__CART_STATE__ = ${JSON.stringify(cartStore)}; ` +
-              `window.dispatchEvent(new CustomEvent('rnBridge', { detail: { type: 'CART_SYNC', cart: ${JSON.stringify(cartStore)} } }))`,
-          );
+          const cartState = {
+            items: cartStore.items,
+            totalItems: cartStore.totalItems,
+            totalPrice: cartStore.totalPrice,
+          };
+          pushEvent({type: 'CART_SYNC', cart: cartState});
           break;
         }
 

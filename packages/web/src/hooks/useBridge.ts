@@ -50,10 +50,8 @@ export function useCartBridgeSync() {
     const handleBridgeEvent = (e: Event) => {
       const msg = (e as CustomEvent).detail as BridgeMessage
 
-      // Full state sync (sent after READY)
-      if (msg.type === 'CART_SYNC' as any) {
-        const cartMsg = msg as any
-        setFromBridge(cartMsg.cart)
+      if (msg.type === 'CART_SYNC') {
+        setFromBridge(msg.cart)
         initialized.current = true
       }
     }

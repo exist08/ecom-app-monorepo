@@ -56,6 +56,7 @@ export type BridgeMessage =
   | { type: 'CART_REMOVE'; productId: number }
   | { type: 'CART_UPDATE_QTY'; productId: number; quantity: number }
   | { type: 'CART_CLEAR' }
+  | { type: 'CART_SYNC'; cart: CartState }
   | { type: 'NAVIGATE'; screen: NativeScreen; params?: Record<string, unknown> }
   | { type: 'NAVIGATE_PRODUCT'; productId: number }
   | { type: 'READY' }

@@ -1,6 +1,5 @@
 import React, {useEffect} from 'react';
 import {View, Text, StyleSheet, Animated} from 'react-native';
-import SplashScreen from 'react-native-splash-screen';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '@ecom/shared';
 
@@ -11,9 +10,6 @@ export function SplashScreenView({navigation}: Props) {
   const scale = new Animated.Value(0.8);
 
   useEffect(() => {
-    // Hide the native splash screen (react-native-splash-screen)
-    SplashScreen.hide();
-
     // Animate in our JS splash
     Animated.parallel([
       Animated.timing(opacity, {

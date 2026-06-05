@@ -1,10 +1,10 @@
 import {create} from 'zustand';
 import {persist, createJSONStorage} from 'zustand/middleware';
-import {MMKV} from 'react-native-mmkv';
+import {createMMKV} from 'react-native-mmkv';
 import type {CartItem, CartState} from '@ecom/shared';
 
 // MMKV is much faster than AsyncStorage for frequent reads/writes like cart
-const storage = new MMKV({id: 'ecom-cart-storage'});
+const storage = createMMKV({id: 'ecom-cart-storage'});
 
 // Zustand persist adapter for MMKV
 const mmkvStorage = {
@@ -16,7 +16,7 @@ const mmkvStorage = {
     storage.set(name, value);
   },
   removeItem: (name: string) => {
-    storage.delete(name);
+    storage.remove(name);
   },
 };
 
