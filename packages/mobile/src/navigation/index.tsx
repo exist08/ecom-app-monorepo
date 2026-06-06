@@ -1,12 +1,15 @@
-import React from 'react';
+import React, {useEffect} from 'react';
 import {View, Text, StyleSheet} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import type {RootStackParamList, BottomTabParamList} from '@ecom/shared';
 import {useCartStore} from '../store/cartStore';
+import {useAuthStore} from '../store/authStore';
 
 import {SplashScreenView} from '../screens/SplashScreen';
+import {LoginScreen} from '../screens/LoginScreen';
+import {SignupScreen} from '../screens/SignupScreen';
 import {ProductDetailScreen} from '../screens/ProductDetailScreen';
 import {AddAddressScreen} from '../screens/AddAddressScreen';
 import {HomeWebScreen, CartWebScreen, ProfileWebScreen} from '../screens/WebScreens';
@@ -14,7 +17,6 @@ import {HomeWebScreen, CartWebScreen, ProfileWebScreen} from '../screens/WebScre
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<BottomTabParamList>();
 
-// ─── Cart badge component ────────────────────────────────────────────────────
 function CartBadge() {
   const {totalItems} = useCartStore();
   if (!totalItems) {return null;}
@@ -25,7 +27,6 @@ function CartBadge() {
   );
 }
 
-// ─── Tab icon component ──────────────────────────────────────────────────────
 function TabIcon({label, focused}: {label: string; focused: boolean}) {
   const icons: Record<string, string> = {
     Home: '🏠',
@@ -39,7 +40,6 @@ function TabIcon({label, focused}: {label: string; focused: boolean}) {
   );
 }
 
-// ─── Bottom tabs ─────────────────────────────────────────────────────────────
 function MainTabs() {
   return (
     <Tab.Navigator
@@ -85,33 +85,57 @@ function MainTabs() {
   );
 }
 
-// ─── Root stack ───────────────────────────────────────────────────────────────
 export function AppNavigator() {
+  const {token, hydrate} = useAuthStore();
+  const {syncFromBackend} = useCartStore();
+
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
+  // When user logs in, pull their cart from the backend
+  useEffect(() => {
+    if (token) {
+      syncFromBackend();
+    }
+  }, [token, syncFromBackend]);
+
   return (
     <NavigationContainer>
       <Stack.Navigator screenOptions={{headerShown: false}}>
-        <Stack.Screen name="Splash" component={SplashScreenView} />
-        <Stack.Screen name="Main" component={MainTabs} />
-        <Stack.Screen
-          name="ProductDetail"
-          component={ProductDetailScreen}
-          options={{
-            headerShown: true,
-            title: '',
-            headerBackTitle: '',
-            headerTintColor: '#6C63FF',
-          }}
-        />
-        <Stack.Screen
-          name="AddAddress"
-          component={AddAddressScreen}
-          options={{
-            headerShown: true,
-            title: 'Add Address',
-            headerBackTitle: '',
-            headerTintColor: '#6C63FF',
-          }}
-        />
+        {!token ? (
+          // Auth stack
+          <>
+            <Stack.Screen name="Splash" component={SplashScreenView} />
+            <Stack.Screen name="Login" component={LoginScreen} />
+            <Stack.Screen name="Signup" component={SignupScreen} />
+          </>
+        ) : (
+          // App stack
+          <>
+            <Stack.Screen name="Main" component={MainTabs} />
+            <Stack.Screen
+              name="ProductDetail"
+              component={ProductDetailScreen}
+              options={{
+                headerShown: true,
+                title: '',
+                headerBackTitle: '',
+                headerTintColor: '#6C63FF',
+              }}
+            />
+            <Stack.Screen
+              name="AddAddress"
+              component={AddAddressScreen}
+              options={{
+                headerShown: true,
+                title: 'Add Address',
+                headerBackTitle: '',
+                headerTintColor: '#6C63FF',
+              }}
+            />
+          </>
+        )}
       </Stack.Navigator>
     </NavigationContainer>
   );

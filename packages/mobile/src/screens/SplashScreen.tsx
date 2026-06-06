@@ -2,15 +2,16 @@ import React, {useEffect} from 'react';
 import {View, Text, StyleSheet, Animated} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '@ecom/shared';
+import {useAuthStore} from '../store/authStore';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 
 export function SplashScreenView({navigation}: Props) {
   const opacity = new Animated.Value(0);
   const scale = new Animated.Value(0.8);
+  const {token} = useAuthStore();
 
   useEffect(() => {
-    // Animate in our JS splash
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
@@ -25,9 +26,8 @@ export function SplashScreenView({navigation}: Props) {
       }),
     ]).start();
 
-    // Navigate to main after 1.8s
     const timer = setTimeout(() => {
-      navigation.replace('Main');
+      navigation.replace(token ? 'Main' : 'Login');
     }, 1800);
 
     return () => clearTimeout(timer);

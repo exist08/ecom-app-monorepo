@@ -1,70 +1,81 @@
 import {create} from 'zustand';
-import {persist, createJSONStorage} from 'zustand/middleware';
-import {createMMKV} from 'react-native-mmkv';
 import type {Address} from '@ecom/shared';
+import {api} from '../services/api';
 
-const storage = createMMKV({id: 'ecom-address-storage'});
+interface BackendAddress {
+  _id: string;
+  name: string;
+  phone: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  pincode: string;
+  isDefault: boolean;
+}
 
-const mmkvStorage = {
-  getItem: (name: string) => storage.getString(name) ?? null,
-  setItem: (name: string, value: string) => storage.set(name, value),
-  removeItem: (name: string) => storage.remove(name),
-};
+function mapAddress(a: BackendAddress): Address {
+  return {
+    id: a._id,
+    name: a.name,
+    phone: a.phone,
+    line1: a.line1,
+    line2: a.line2,
+    city: a.city,
+    state: a.state,
+    pincode: a.pincode,
+    isDefault: a.isDefault,
+  };
+}
 
 interface AddressStore {
   addresses: Address[];
-  addAddress: (address: Omit<Address, 'id'>) => void;
-  updateAddress: (id: string, address: Partial<Address>) => void;
-  deleteAddress: (id: string) => void;
-  setDefault: (id: string) => void;
+  isLoading: boolean;
+  fetchAddresses: () => Promise<void>;
+  addAddress: (address: Omit<Address, 'id'>) => Promise<void>;
+  updateAddress: (id: string, address: Partial<Address>) => Promise<void>;
+  deleteAddress: (id: string) => Promise<void>;
+  setDefault: (id: string) => Promise<void>;
+  clear: () => void;
 }
 
-export const useAddressStore = create<AddressStore>()(
-  persist(
-    set => ({
-      addresses: [],
+export const useAddressStore = create<AddressStore>((set, get) => ({
+  addresses: [],
+  isLoading: false,
 
-      addAddress: address => {
-        const newAddress: Address = {
-          ...address,
-          id: Date.now().toString(),
-        };
-        set(state => ({
-          addresses: address.isDefault
-            ? [
-                newAddress,
-                ...state.addresses.map(a => ({...a, isDefault: false})),
-              ]
-            : [...state.addresses, newAddress],
-        }));
-      },
+  fetchAddresses: async () => {
+    set({isLoading: true});
+    try {
+      const data = await api.get<BackendAddress[]>('/api/addresses');
+      set({addresses: data.map(mapAddress), isLoading: false});
+    } catch {
+      set({isLoading: false});
+    }
+  },
 
-      updateAddress: (id, updated) => {
-        set(state => ({
-          addresses: state.addresses.map(a =>
-            a.id === id ? {...a, ...updated} : a,
-          ),
-        }));
-      },
+  addAddress: async address => {
+    const data = await api.post<BackendAddress>('/api/addresses', address);
+    set(state => ({addresses: [mapAddress(data), ...state.addresses.map(a => address.isDefault ? {...a, isDefault: false} : a)]}));
+  },
 
-      deleteAddress: id => {
-        set(state => ({
-          addresses: state.addresses.filter(a => a.id !== id),
-        }));
-      },
+  updateAddress: async (id, updated) => {
+    const data = await api.put<BackendAddress>(`/api/addresses/${id}`, updated);
+    set(state => ({
+      addresses: state.addresses.map(a => a.id === id ? mapAddress(data) : a),
+    }));
+  },
 
-      setDefault: id => {
-        set(state => ({
-          addresses: state.addresses.map(a => ({
-            ...a,
-            isDefault: a.id === id,
-          })),
-        }));
-      },
-    }),
-    {
-      name: 'address-storage',
-      storage: createJSONStorage(() => mmkvStorage),
-    },
-  ),
-);
+  deleteAddress: async id => {
+    await api.delete(`/api/addresses/${id}`);
+    set(state => ({addresses: state.addresses.filter(a => a.id !== id)}));
+  },
+
+  setDefault: async id => {
+    await api.patch(`/api/addresses/${id}/set-default`);
+    set(state => ({
+      addresses: state.addresses.map(a => ({...a, isDefault: a.id === id})),
+    }));
+  },
+
+  clear: () => set({addresses: []}),
+}));

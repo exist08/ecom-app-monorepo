@@ -31,13 +31,17 @@ export function AddAddressScreen({navigation}: Props) {
   const update = (key: keyof typeof form) => (val: string | boolean) =>
     setForm(f => ({...f, [key]: val}));
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!form.name || !form.phone || !form.line1 || !form.city || !form.state || !form.pincode) {
       Alert.alert('Missing fields', 'Please fill all required fields.');
       return;
     }
-    addAddress(form);
-    navigation.goBack();
+    try {
+      await addAddress(form);
+      navigation.goBack();
+    } catch (err) {
+      Alert.alert('Error', (err as Error).message);
+    }
   };
 
   return (

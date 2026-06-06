@@ -48,6 +48,20 @@ export interface Address {
   isDefault: boolean;
 }
 
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  avatar?: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: User;
+}
+
 // ─── Bridge message contract ──────────────────────────────────────────────────
 // Every message between RN and WebView must be one of these types.
 // Adding a new feature? Add a new union member here first.
@@ -63,7 +77,10 @@ export type BridgeMessage =
   | { type: 'ADDRESS_SAVED'; address: Address }
   | { type: 'REQUEST_ADDRESSES' }
   | { type: 'ADDRESSES_RESPONSE'; addresses: Address[] }
-  | { type: 'TRACK'; event: string; props?: Record<string, unknown> };
+  | { type: 'TRACK'; event: string; props?: Record<string, unknown> }
+  | { type: 'AUTH_TOKEN'; token: string | null }
+  | { type: 'AUTH_USER'; user: User | null }
+  | { type: 'LOGOUT' };
 
 // Native screens the WebView is allowed to navigate to
 export type NativeScreen =
@@ -75,6 +92,8 @@ export type NativeScreen =
 // ─── Navigation params ────────────────────────────────────────────────────────
 export type RootStackParamList = {
   Splash: undefined;
+  Login: undefined;
+  Signup: undefined;
   Main: undefined;
   ProductDetail: { productId: number };
   AddAddress: undefined;

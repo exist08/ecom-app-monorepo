@@ -12,6 +12,7 @@ import {useNavigation} from '@react-navigation/native';
 import type {BridgeMessage} from '@ecom/shared';
 import {useCartStore} from '../store/cartStore';
 import {useAddressStore} from '../store/addressStore';
+import {useAuthStore} from '../store/authStore';
 
 // ─── The hook every WebView screen uses ──────────────────────────────────────
 
@@ -20,6 +21,7 @@ export function useBridge() {
   const navigation = useNavigation<any>();
   const cartStore = useCartStore();
   const addressStore = useAddressStore();
+  const authStore = useAuthStore();
 
   // Inject a JS snippet into the WebView (RN → Web)
   const inject = useCallback((js: string) => {
@@ -56,6 +58,9 @@ export function useBridge() {
             totalPrice: cartStore.totalPrice,
           };
           pushEvent({type: 'CART_SYNC', cart: cartState});
+          // Send auth state so the web layer knows who is logged in
+          pushEvent({type: 'AUTH_TOKEN', token: authStore.token});
+          pushEvent({type: 'AUTH_USER', user: authStore.user});
           break;
         }
 
@@ -89,10 +94,25 @@ export function useBridge() {
 
         // ── Address operations ──
         case 'REQUEST_ADDRESSES': {
-          pushEvent({
-            type: 'ADDRESSES_RESPONSE',
-            addresses: addressStore.addresses,
+          addressStore.fetchAddresses().then(() => {
+            pushEvent({
+              type: 'ADDRESSES_RESPONSE',
+              addresses: addressStore.addresses,
+            });
           });
+          break;
+        }
+
+        // ── Address operations ──
+        case 'ADDRESS_SAVED': {
+          // WebView just saved an address natively — refresh from backend
+          addressStore.fetchAddresses();
+          break;
+        }
+
+        // ── Auth ──
+        case 'LOGOUT': {
+          authStore.logout();
           break;
         }
 
